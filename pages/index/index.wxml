@@ -1,0 +1,13 @@
+<view class="page-index">
+  <view class="container">
+    <text class="title">{{title}}</text>
+    <text class="sub-title">Tap count: {{tapCount}}</text>
+    <view wx:if="{{showList}}" class="list-panel">
+      <view wx:for="{{list}}" wx:key="id" class="list-item" bindtap="onItemTap" data-v-id="{{item.id}}" data-v-index="{{idx}}">
+        <text class="item-text">{{item.name}}</text>
+      </view>
+    </view>
+    <button bindtap="onAddItem" class="cta success">+ Add Item</button>
+    <button bindtap="onJumpPage" class="cta primary">跳转到第二页</button>
+  </view>
+</view>

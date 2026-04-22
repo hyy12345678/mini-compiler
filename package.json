@@ -1,0 +1,25 @@
+{
+  "name": "mini-compiler",
+  "version": "0.1.0",
+  "description": "WXML/WXSS/JS 编译器与工具链 for MiniFramework",
+  "main": "index.js",
+  "scripts": {
+    "dev": "node ./scripts/dev.js",
+    "build": "node ./scripts/build.js",
+    "preview": "node ./scripts/preview.js",
+    "sync": "node ./scripts/sync-assets.js"
+  },
+  "keywords": [
+    "wxml",
+    "wxss",
+    "compiler",
+    "mini-framework",
+    "cli"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "parse5": "^8.0.0",
+    "chokidar": "^3.0.0"
+  }
+}
