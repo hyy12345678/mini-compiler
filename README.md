@@ -1,6 +1,6 @@
 # mini-compiler
 
-用于 MiniFramework 的 WXML / WXSS / JS 编译工具链。
+用于 [MiniFramework](https://github.com/hyy12345678/MiniFramework) 的 WXML / WXSS / JS 编译工具链。
 
 ## 功能
 
