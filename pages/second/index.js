@@ -21,7 +21,7 @@ Page({
 
   onBack() {
     if (typeof mini !== 'undefined' && mini.callAPI) {
-      mini.callAPI('navigation', 'navigateTo', { page: 'app/pages/index.js' });
+      mini.callAPI('navigation', 'navigateBack', {});
     }
   }
 });

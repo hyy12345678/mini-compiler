@@ -8,6 +8,19 @@
       </view>
     </view>
     <button bindtap="onAddItem" class="cta success">+ Add Item</button>
+    <view class="event-panel">
+      <text class="event-heading">Event check</text>
+      <text class="event-log">{{eventLog}}</text>
+      <view class="event-zone bubble-zone" bindtap="onBubbleParentTap">
+        <button bindtap="onBubbleChildTap" class="event-button">Tap: child then parent</button>
+      </view>
+      <view class="event-zone catch-zone" bindtap="onCatchParentTap">
+        <button catchtap="onCatchChildTap" class="event-button">Tap: catch child only</button>
+      </view>
+      <view class="event-zone long-zone" bindlongtap="onLongTap">
+        <text>Hold here for longtap</text>
+      </view>
+    </view>
     <button bindtap="onJumpPage" class="cta primary">跳转到第二页</button>
   </view>
 </view>

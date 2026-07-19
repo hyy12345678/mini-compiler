@@ -8,6 +8,58 @@ const path = require('path');
 // 简单 WXML -> VNode(h) AST 转换（仅支持常见用法）
 const parse5 = require('parse5');
 
+const SUPPORTED_DIRECTIVES = new Set(['wx:if', 'wx:for', 'wx:key']);
+const SIMPLE_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
+const EVENT_BINDING = /^(bind|catch)(tap|longtap)$/;
+
+function compileError(code, message) {
+  return new Error(`${code}: ${message}`);
+}
+
+function assertSupportedExpression(expression, context) {
+  if (!SIMPLE_PATH.test(expression)) {
+    throw compileError('WXML004', `${context} 仅支持简单路径表达式: ${expression}`);
+  }
+}
+
+function assertSupportedMustaches(value, context) {
+  const source = String(value);
+  if (source.includes('{{') && !source.includes('}}')) {
+    throw compileError('WXML004', `${context} 中的插值未闭合`);
+  }
+  for (const match of source.matchAll(/{{\s*([^{}]*?)\s*}}/g)) {
+    assertSupportedExpression(match[1], context);
+  }
+}
+
+function directiveExpression(value, directive) {
+  const source = String(value).trim();
+  const match = source.match(/^{{\s*([^{}]+?)\s*}}$/);
+  const expression = match ? match[1] : source;
+  assertSupportedExpression(expression, directive);
+  return expression;
+}
+
+function validateNode(node) {
+  if (node.nodeName === '#text') {
+    assertSupportedMustaches(node.value, '文本节点');
+    return;
+  }
+  if (!node.tagName) return;
+
+  (node.attrs || []).forEach(attr => {
+    if (attr.name.startsWith('wx:') && !SUPPORTED_DIRECTIVES.has(attr.name)) {
+      throw compileError('WXML003', `不支持的指令: ${attr.name}`);
+    }
+    if (attr.name === 'wx:if' || attr.name === 'wx:for' || attr.name === 'wx:key') {
+      directiveExpression(attr.value, attr.name);
+      return;
+    }
+    assertSupportedMustaches(attr.value, `属性 ${attr.name}`);
+  });
+
+  (node.childNodes || []).forEach(validateNode);
+}
 
 function stripMustache(val) {
   // 去除 {{}} 并返回变量名
@@ -38,7 +90,7 @@ function buildProps(node, scopeVar, forScope, keyExpr) {
   const props = [];
   (node.attrs || []).forEach(attr => {
     if (attr.name === 'wx:if' || attr.name === 'wx:for' || attr.name === 'wx:key') return;
-    if (attr.name.startsWith('bind')) {
+    if (EVENT_BINDING.test(attr.name)) {
       props.push(`${JSON.stringify(attr.name)}: ${JSON.stringify(attr.value)}`);
       return;
     }
@@ -87,19 +139,30 @@ function walk(node, scopeVar = 'data', forScope = null) {
   return expr;
 }
 
-function compileWxml(wxmlContent) {
+function compileWxml(wxmlContent, scopeClass = '') {
   const ast = parse5.parseFragment(wxmlContent);
-  // 只处理第一个根节点
-  const root = ast.childNodes.find(n => n.tagName);
+  const roots = ast.childNodes.filter(n => n.tagName);
+  if (roots.length === 0) {
+    throw compileError('WXML001', '模板必须包含一个根元素');
+  }
+  if (roots.length > 1) {
+    throw compileError('WXML002', '当前仅支持一个根元素');
+  }
+
+  const root = roots[0];
+  validateNode(root);
   const body = walk(root, 'data');
-  return `function render(data) { return ${body}; }`;
+  const scopedBody = scopeClass
+    ? `h("view", { "class": ${JSON.stringify(scopeClass)} }, ${body})`
+    : body;
+  return `function render(data) { return ${scopedBody}; }`;
 }
 
 // CLI 用法：node scripts/wxml-compiler.js pages/index.wxml dist/index.render.js
 if (require.main === module) {
-  const [,, input, output] = process.argv;
+  const [,, input, output, scopeClass] = process.argv;
   const wxml = fs.readFileSync(input, 'utf-8');
-  const renderCode = compileWxml(wxml);
+  const renderCode = compileWxml(wxml, scopeClass);
   fs.writeFileSync(output, renderCode, 'utf-8');
   console.log('WXML 编译完成:', output);
 }

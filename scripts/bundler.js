@@ -1,6 +1,7 @@
-// 打包器：汇总编译结果，生成 app-service.js、app-view.js、app.css、app.json
+// 打包器：汇总编译结果，生成 app-service.js、app.css、app.json
 const fs = require('fs');
 const path = require('path');
+const acorn = require('acorn');
 const { compileWxml } = require('./wxml-compiler');
 const { compileWxss } = require('./wxss-compiler');
 
@@ -30,17 +31,37 @@ function getPageFiles(pageDir, pageName) {
 }
 
 function injectRenderIntoPage(jsCode) {
-  if (!/Page\s*\(/.test(jsCode)) {
+  let program;
+  try {
+    program = acorn.parse(jsCode, { ecmaVersion: 'latest', sourceType: 'script' });
+  } catch (error) {
+    throw new Error(`BUNDLE001: 页面 JS 语法错误: ${error.message}`);
+  }
+
+  const pageCalls = program.body
+    .filter(statement => statement.type === 'ExpressionStatement')
+    .map(statement => statement.expression)
+    .filter(expression =>
+      expression.type === 'CallExpression' &&
+      expression.callee.type === 'Identifier' &&
+      expression.callee.name === 'Page'
+    );
+
+  if (pageCalls.length === 0) {
     return jsCode;
   }
-  const replacedStart = jsCode.replace(/Page\s*\(/, 'Page(Object.assign({ render }, ');
-  const trailingMatch = replacedStart.match(/(\s*)$/);
-  const trailing = trailingMatch ? trailingMatch[1] : '';
-  const body = trailing ? replacedStart.slice(0, -trailing.length) : replacedStart;
-  if (!body.endsWith('});')) {
-    return replacedStart;
+  if (pageCalls.length > 1) {
+    throw new Error('BUNDLE002: 每个页面脚本只能注册一次 Page()');
   }
-  return `${body.slice(0, -3)}}));${trailing}`;
+
+  const pageCall = pageCalls[0];
+  if (pageCall.arguments.length !== 1 || pageCall.arguments[0].type !== 'ObjectExpression') {
+    throw new Error('BUNDLE003: Page() 必须传入一个配置对象');
+  }
+
+  const pageConfig = pageCall.arguments[0];
+  const injectedCall = `Page(Object.assign({ render }, ${jsCode.slice(pageConfig.start, pageConfig.end)}))`;
+  return `${jsCode.slice(0, pageCall.start)}${injectedCall}${jsCode.slice(pageCall.end)}`;
 }
 
 function normalizePageName(pagePath) {
@@ -80,13 +101,8 @@ function bundle() {
 
   // 2. 编译各页面
   let appService = '';
-  let appView = '';
   let appCss = '';
-  const appJson = {
-    pages: orderedPages.map((page) => `pages/${page}`)
-  };
   const pageScripts = {};
-  const pageRenders = {};
 
   let entryPage = null;
   if (appConfig && appConfig.entryPage) {
@@ -101,6 +117,11 @@ function bundle() {
   if (!entryPage) {
     entryPage = orderedPages[0] || null;
   }
+
+  const appJson = {
+    entryPage: entryPage ? `pages/${entryPage}` : null,
+    pages: orderedPages.map((page) => `pages/${page}`)
+  };
 
   orderedPages.forEach(page => {
     const pageDir = path.join(pagesDir, page);
@@ -118,7 +139,7 @@ function bundle() {
     let render = '';
     if (pageFiles.wxml) {
       const wxml = fs.readFileSync(pageFiles.wxml, 'utf-8');
-      render = compileWxml(wxml);
+      render = compileWxml(wxml, `page-${page}`);
     }
     // WXSS
     let css = '';
@@ -133,9 +154,6 @@ function bundle() {
       pageScripts[page] = `// pages/${page}.js\n${js}\n`;
     }
 
-    if (render) {
-      pageRenders[page] = `// pages/${page}.render.js\n${render}\n`;
-    }
     if (css) {
       appCss += `/* pages/${page}.wxss */\n${css}\n`;
     }
@@ -143,9 +161,6 @@ function bundle() {
 
   if (entryPage && pageScripts[entryPage]) {
     appService = pageScripts[entryPage];
-  }
-  if (entryPage && pageRenders[entryPage]) {
-    appView = pageRenders[entryPage];
   }
 
   // 3. 输出到 dist 目录
@@ -157,8 +172,8 @@ function bundle() {
     fs.writeFileSync(path.join(distPagesDir, `${page}.js`), pageScripts[page], 'utf-8');
   });
 
+  fs.rmSync(path.join(distDir, 'app-view.js'), { force: true });
   fs.writeFileSync(path.join(distDir, 'app-service.js'), appService, 'utf-8');
-  fs.writeFileSync(path.join(distDir, 'app-view.js'), appView, 'utf-8');
   fs.writeFileSync(path.join(distDir, 'app.css'), appCss, 'utf-8');
   fs.writeFileSync(path.join(distDir, 'app.json'), JSON.stringify(appJson, null, 2), 'utf-8');
   console.log('打包完成，产物已输出到 dist/');
@@ -169,4 +184,4 @@ if (require.main === module) {
   bundle();
 }
 
-module.exports = { bundle };
+module.exports = { bundle, injectRenderIntoPage };

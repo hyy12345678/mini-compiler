@@ -6,6 +6,7 @@ Page({
     tapCount: 0,
     lastTappedId: '',
     lastTappedIndex: '',
+    eventLog: '等待操作',
     list: [
       { id: 1, name: 'Phase 1: Bridge & Dual Thread' },
       { id: 2, name: 'Phase 2: VNode & Components' },
@@ -43,6 +44,26 @@ Page({
     const newId = data.list.length + 1;
     const nextList = data.list.concat([{ id: newId, name: 'New Item #' + newId }]);
     this.setData({ list: nextList });
+  },
+
+  onBubbleParentTap() {
+    this.setData({ eventLog: this.data.eventLog + ' -> parent' });
+  },
+
+  onBubbleChildTap() {
+    this.setData({ eventLog: 'child' });
+  },
+
+  onCatchParentTap() {
+    this.setData({ eventLog: this.data.eventLog + ' -> parent (unexpected)' });
+  },
+
+  onCatchChildTap() {
+    this.setData({ eventLog: 'catch child' });
+  },
+
+  onLongTap() {
+    this.setData({ eventLog: 'longtap' });
   },
 
   onJumpPage() {

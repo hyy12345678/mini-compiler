@@ -10,7 +10,7 @@ const assetsDir = process.env.MINI_ASSETS_DIR
 const distPagesDir = path.join(distDir, 'pages');
 const assetsPagesDir = path.join(assetsDir, 'pages');
 
-const REQUIRED_FILES = ['app-service.js', 'app-view.js', 'app.css', 'app.json'];
+const REQUIRED_FILES = ['app-service.js', 'app.css', 'app.json'];
 
 function syncAssets() {
   if (!fs.existsSync(distDir)) {
@@ -29,6 +29,8 @@ function syncAssets() {
     }
     fs.copyFileSync(src, dest);
   });
+
+  fs.rmSync(path.join(assetsDir, 'app-view.js'), { force: true });
 
   if (fs.existsSync(distPagesDir)) {
     fs.rmSync(assetsPagesDir, { recursive: true, force: true });

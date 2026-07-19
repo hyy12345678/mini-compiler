@@ -1,6 +1,7 @@
 // 开发模式入口脚本
 const { bundle } = require('./bundler');
 const { syncAssets } = require('./sync-assets');
+const path = require('path');
 let chokidar;
 try {
 	chokidar = require('chokidar');
@@ -13,10 +14,13 @@ console.log('mini-compiler dev mode');
 bundle();
 syncAssets();
 
-// 监听 pages/ 目录变更，自动打包
-const watcher = chokidar.watch('../pages', { persistent: true, ignoreInitial: true });
-watcher.on('all', (event, path) => {
-	console.log(`[dev] 文件变更: ${event} ${path}，重新编译...`);
+const pagesDir = path.resolve(__dirname, '../pages');
+const appConfigPath = path.resolve(__dirname, '../app.json');
+
+// 监听页面源码和应用配置变更，自动打包
+const watcher = chokidar.watch([pagesDir, appConfigPath], { persistent: true, ignoreInitial: true });
+watcher.on('all', (event, changedPath) => {
+	console.log(`[dev] 文件变更: ${event} ${changedPath}，重新编译...`);
 	bundle();
 	syncAssets();
 });

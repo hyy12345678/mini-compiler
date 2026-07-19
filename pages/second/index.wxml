@@ -6,5 +6,5 @@
     <text class="from-index-content">{{fromIndexTitle}}</text>
     <text class="from-index-content">Tap count: {{fromIndexTapCount}}</text>
   </view>
-  <button bindtap="onBack" class="back-btn">返回首页</button>
+  <button bindtap="onBack" class="back-btn">返回上一页</button>
 </view>

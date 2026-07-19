@@ -46,6 +46,57 @@
   background: #07c160;
 }
 
+.event-panel {
+  margin-top: 36rpx;
+  padding: 24rpx;
+  border: 2rpx solid #d9e2ec;
+  border-radius: 16rpx;
+  background: #f8fafc;
+}
+
+.event-heading {
+  display: block;
+  color: #102a43;
+  font-size: 30rpx;
+  font-weight: bold;
+}
+
+.event-log {
+  display: block;
+  min-height: 40rpx;
+  margin: 12rpx 0 20rpx;
+  color: #334e68;
+  font-size: 28rpx;
+}
+
+.event-zone {
+  margin-top: 16rpx;
+  padding: 12rpx;
+  border-radius: 12rpx;
+}
+
+.bubble-zone {
+  background: #d9f0ff;
+}
+
+.catch-zone {
+  background: #e8f7e7;
+}
+
+.long-zone {
+  color: #6b3d00;
+  background: #fff1cf;
+  text-align: center;
+}
+
+.event-button {
+  padding: 20rpx;
+  border: 0;
+  color: #102a43;
+  background: #ffffff;
+  font-size: 28rpx;
+}
+
 .primary {
   background: #1989fa;
 }

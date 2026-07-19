@@ -7,7 +7,8 @@
     "dev": "node ./scripts/dev.js",
     "build": "node ./scripts/build.js",
     "preview": "node ./scripts/preview.js",
-    "sync": "node ./scripts/sync-assets.js"
+    "sync": "node ./scripts/sync-assets.js",
+    "test": "node --test test/compiler.test.js ../MiniFramework/framework/test/runtime.test.js ../MiniFramework/framework/test/renderer-contract.test.js"
   },
   "keywords": [
     "wxml",
@@ -19,7 +20,10 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "parse5": "^8.0.0",
-    "chokidar": "^3.0.0"
+    "chokidar": "^3.0.0",
+    "parse5": "^8.0.0"
+  },
+  "dependencies": {
+    "acorn": "^8.17.0"
   }
 }

@@ -4,12 +4,11 @@
 
 ## 功能
 
-- 将 `pages/<page>/index.wxml` 编译为 `render(data)` 函数。
-- 编译 WXSS，支持简单样式作用域隔离（`.page-<name>`）与 `rpx -> px` 转换。
+- 将 `pages/<page>/index.wxml` 编译为 `render(data)` 函数，支持单根节点、简单路径插值、`wx:if`、`wx:for`、`wx:key` 与 `bindtap` / `catchtap` / `bindlongtap` / `catchlongtap` 事件属性。
+- 编译 WXSS，支持简单样式作用域隔离（`.page-<name>`）与 `rpx -> px` 转换；每页 render tree 自动包裹同名 scope 节点，使页面根节点和内部节点都能命中 scoped CSS。
 - 将编译后的 `render` 注入 `Page({...})`，输出运行时脚本。
 - 生成应用级产物：
   - `dist/app-service.js`
-  - `dist/app-view.js`
   - `dist/app.css`
   - `dist/app.json`
 - 生成按页面导航脚本：
@@ -85,8 +84,11 @@ mini-compiler/
   - 同步产物到 MiniFramework assets
 
 - `npm run dev`
-  - 监听 `pages/`
+  - 监听 `pages/` 与源 `app.json`
   - 文件变更后自动重编译并同步
+
+- `npm test`
+  - 执行 WXML、WXSS 与 bundle 的编译器回归测试
 
 - `npm run sync`
   - 仅将当前 `dist/*` 同步到 MiniFramework assets
@@ -116,3 +118,6 @@ MINI_ASSETS_DIR=/absolute/path/to/assets/app npm run sync
 
 - `dist/` 为自动生成目录，不建议手改。
 - `dist/app.json` 由源码 `app.json` 自动生成。
+- WXML 当前必须只有一个根元素；空模板和多根模板会报编译错误。
+- `wx:elif`、`wx:else`、`wx:for-item`、`wx:for-index`、template/is/use 和复杂表达式暂未实现，会报明确的编译错误。
+- 页面不需要手动添加 `.page-<name>` class；编译器会为页面 WXML 根树生成稳定的 scope wrapper。
