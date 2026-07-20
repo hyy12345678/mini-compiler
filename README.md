@@ -89,6 +89,7 @@ mini-compiler/
 
 - `npm test`
   - 执行 WXML、WXSS 与 bundle 的编译器回归测试
+  - 同时执行 `framework.js` runtime 与真实 `renderer.html` 的 jsdom DOM 回归（HTML/CSS、五类 patch、事件冒泡/catch、dataset、longtap）
 
 - `npm run sync`
   - 仅将当前 `dist/*` 同步到 MiniFramework assets
