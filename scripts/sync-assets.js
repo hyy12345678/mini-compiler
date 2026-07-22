@@ -10,7 +10,7 @@ const assetsDir = process.env.MINI_ASSETS_DIR
 const distPagesDir = path.join(distDir, 'pages');
 const assetsPagesDir = path.join(assetsDir, 'pages');
 
-const REQUIRED_FILES = ['app-service.js', 'app.css', 'app.json'];
+const REQUIRED_FILES = ['app-service.js', 'app.css', 'app.css.map', 'app.json'];
 
 function syncAssets() {
   if (!fs.existsSync(distDir)) {

@@ -121,7 +121,18 @@ function compileWxss(wxssContent, scope = '', options = {}) {
     });
   }
 
-  return postcss([autoprefixer]).process(root, { from: undefined }).css;
+  const result = postcss([autoprefixer]).process(root, {
+    from: fromFile || undefined,
+    to: options.to,
+    map: options.sourceMap
+      ? { inline: false, annotation: false, sourcesContent: true }
+      : false
+  });
+
+  if (options.sourceMap) {
+    return { css: result.css, map: result.map.toJSON() };
+  }
+  return result.css;
 }
 
 // CLI 用法：node scripts/wxss-compiler.js pages/index.wxss dist/index.css [scope]

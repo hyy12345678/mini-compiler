@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const acorn = require('acorn');
+const { SourceMapConsumer, SourceMapGenerator } = require('source-map-js');
 const { compileWxml } = require('./wxml-compiler');
 const { compileWxss } = require('./wxss-compiler');
 
@@ -9,6 +10,35 @@ const pagesDir = path.resolve(__dirname, '../pages');
 const distDir = path.resolve(__dirname, '../dist');
 const distPagesDir = path.join(distDir, 'pages');
 const appConfigPath = path.resolve(__dirname, '../app.json');
+const appCssMapPath = path.join(distDir, 'app.css.map');
+const APP_CSS_SOURCE_MAP_URL = 'file:///android_asset/app/app.css.map';
+
+function appendCssMap(generator, cssMap, generatedLineOffset) {
+  const consumer = new SourceMapConsumer(cssMap);
+  consumer.eachMapping((mapping) => {
+    if (mapping.originalLine == null || mapping.source == null) {
+      return;
+    }
+    generator.addMapping({
+      generated: {
+        line: mapping.generatedLine + generatedLineOffset,
+        column: mapping.generatedColumn
+      },
+      original: {
+        line: mapping.originalLine,
+        column: mapping.originalColumn
+      },
+      source: mapping.source,
+      name: mapping.name || undefined
+    });
+  });
+  consumer.sources.forEach((source) => {
+    const sourceContent = consumer.sourceContentFor(source, true);
+    if (sourceContent != null) {
+      generator.setSourceContent(source, sourceContent);
+    }
+  });
+}
 
 function getPageFiles(pageDir, pageName) {
   const byPageName = {
@@ -102,6 +132,7 @@ function bundle() {
   // 2. 编译各页面
   let appService = '';
   let appCss = '';
+  const appCssMap = new SourceMapGenerator({ file: 'app.css' });
   const pageScripts = {};
 
   let entryPage = null;
@@ -142,10 +173,15 @@ function bundle() {
       render = compileWxml(wxml, `page-${page}`);
     }
     // WXSS
-    let css = '';
+    let cssResult = null;
     if (pageFiles.wxss) {
       const wxss = fs.readFileSync(pageFiles.wxss, 'utf-8');
-      css = compileWxss(wxss, `.page-${page}`, { fromFile: pageFiles.wxss, pageDir });
+      cssResult = compileWxss(wxss, `.page-${page}`, {
+        fromFile: pageFiles.wxss,
+        pageDir,
+        sourceMap: true,
+        to: appCssMapPath
+      });
     }
     // 注入 render 到 Page 配置
     if (js && render) {
@@ -154,8 +190,10 @@ function bundle() {
       pageScripts[page] = `// pages/${page}.js\n${js}\n`;
     }
 
-    if (css) {
-      appCss += `/* pages/${page}.wxss */\n${css}\n`;
+    if (cssResult) {
+      appCss += `/* pages/${page}.wxss */\n`;
+      appendCssMap(appCssMap, cssResult.map, appCss.split('\n').length - 1);
+      appCss += `${cssResult.css}\n`;
     }
   });
 
@@ -174,7 +212,8 @@ function bundle() {
 
   fs.rmSync(path.join(distDir, 'app-view.js'), { force: true });
   fs.writeFileSync(path.join(distDir, 'app-service.js'), appService, 'utf-8');
-  fs.writeFileSync(path.join(distDir, 'app.css'), appCss, 'utf-8');
+  fs.writeFileSync(path.join(distDir, 'app.css'), `${appCss}/*# sourceMappingURL=${APP_CSS_SOURCE_MAP_URL} */\n`, 'utf-8');
+  fs.writeFileSync(appCssMapPath, appCssMap.toString(), 'utf-8');
   fs.writeFileSync(path.join(distDir, 'app.json'), JSON.stringify(appJson, null, 2), 'utf-8');
   console.log('打包完成，产物已输出到 dist/');
 }

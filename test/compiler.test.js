@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { SourceMapConsumer } = require('source-map-js');
 const test = require('node:test');
 
 const { bundle, injectRenderIntoPage } = require('../scripts/bundler');
@@ -149,4 +150,17 @@ test('bundle emits the configured entry page and injects its render function', (
   assert.match(entryScript, /"class": "page-index"/);
   assert.match(entryScript, /Page\(Object\.assign\(\{ render \},/);
   assert.equal(fs.existsSync(path.join(distDir, 'app-view.js')), false);
+
+  const appCss = fs.readFileSync(path.join(distDir, 'app.css'), 'utf8');
+  const appCssMap = JSON.parse(fs.readFileSync(path.join(distDir, 'app.css.map'), 'utf8'));
+  assert.match(appCss, /sourceMappingURL=file:\/\/\/android_asset\/app\/app\.css\.map/);
+  assert.equal(appCssMap.file, 'app.css');
+  assert.ok(appCssMap.sources.some((source) => source.endsWith('pages/index/index.wxss')));
+  assert.ok(appCssMap.sourcesContent.some((source) => source.includes('.container')));
+  const consumer = new SourceMapConsumer(appCssMap);
+  let hasOriginalWxssMapping = false;
+  consumer.eachMapping((mapping) => {
+    hasOriginalWxssMapping ||= mapping.source && mapping.source.endsWith('.wxss') && mapping.originalLine > 0;
+  });
+  assert.equal(hasOriginalWxssMapping, true);
 });
