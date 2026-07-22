@@ -49,10 +49,33 @@ test('WXML rejects empty and multi-root templates with diagnostics', () => {
 });
 
 test('WXML rejects unsupported directives and complex expressions', () => {
-  assert.throws(() => compileWxml('<view wx:else></view>'), /WXML003: 不支持的指令: wx:else/);
+  assert.throws(() => compileWxml('<view><text wx:else>orphan</text></view>'), /WXML003: wx:elif\/wx:else 必须紧随/);
   assert.throws(
     () => compileWxml('<view>{{title + subtitle}}</view>'),
     /WXML004: 文本节点 仅支持简单路径表达式: title \+ subtitle/
+  );
+});
+
+test('WXML compiles wx:if, wx:elif, and wx:else as one sibling conditional chain', () => {
+  const renderCode = compileWxml(`
+    <view>
+      <text wx:if="{{first}}">first</text>
+      <text wx:elif="{{second}}">second</text>
+      <text wx:else>fallback</text>
+    </view>
+  `);
+  const h = (type, props, ...children) => ({ type, props, children });
+  const render = new Function('h', `${renderCode}; return render;`)(h);
+
+  assert.equal(render({ first: false, second: true }).children[0].children[0], 'second');
+  assert.equal(render({ first: false, second: false }).children[0].children[0], 'fallback');
+  assert.throws(
+    () => compileWxml('<view><text wx:else>invalid</text></view>'),
+    /WXML003: wx:elif\/wx:else 必须紧随/
+  );
+  assert.throws(
+    () => compileWxml('<view wx:elif="{{visible}}">invalid root</view>'),
+    /WXML003: wx:elif\/wx:else 必须紧随/
   );
 });
 

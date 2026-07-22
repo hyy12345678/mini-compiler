@@ -4,7 +4,7 @@
 
 ## 功能
 
-- 将 `pages/<page>/index.wxml` 编译为 `render(data)` 函数，支持单根节点、简单路径插值、`wx:if`、`wx:for`、`wx:key` 与 `bindtap` / `catchtap` / `bindlongtap` / `catchlongtap` 事件属性。
+- 将 `pages/<page>/index.wxml` 编译为 `render(data)` 函数，支持单根节点、简单路径插值、同级 `wx:if` / `wx:elif` / `wx:else`、`wx:for`、`wx:key` 与 `bindtap` / `catchtap` / `bindlongtap` / `catchlongtap` 事件属性。
 - 使用 PostCSS AST 编译 WXSS：通过 selector AST 为每个页面隔离 `.page-<name>` 作用域，并通过 value AST 执行 `rpx -> px` 转换，不会误改字符串、URL 或 `@keyframes` selector。每页 render tree 自动包裹同名 scope 节点，使页面根节点和内部节点都能命中 scoped CSS。
 - 将编译后的 `render` 注入 `Page({...})`，输出运行时脚本。
 - 生成应用级产物：
@@ -120,7 +120,7 @@ MINI_ASSETS_DIR=/absolute/path/to/assets/app npm run sync
 - `dist/` 为自动生成目录，不建议手改。
 - `dist/app.json` 由源码 `app.json` 自动生成。
 - WXML 当前必须只有一个根元素；空模板和多根模板会报编译错误。
-- `wx:elif`、`wx:else`、`wx:for-item`、`wx:for-index`、template/is/use 和复杂表达式暂未实现，会报明确的编译错误。
+- `wx:for-item`、`wx:for-index`、template/is/use 和复杂表达式暂未实现，会报明确的编译错误。
 - 页面不需要手动添加 `.page-<name>` class；编译器会为页面 WXML 根树生成稳定的 scope wrapper。
 - WXSS `@import` 仅支持当前页面目录及其子目录中的相对 `.wxss` 文件；越界、绝对/远程路径和循环依赖会报编译错误。
 - 构建会生成 `dist/app.css.map` 并同步到 Android assets；内联 CSS 使用 `file:///android_asset/app/app.css.map` 注释，以便 WebView DevTools 映射回原始 `.wxss`。CSS nesting 尚未实现。

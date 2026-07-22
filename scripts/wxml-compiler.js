@@ -8,7 +8,7 @@ const path = require('path');
 // 简单 WXML -> VNode(h) AST 转换（仅支持常见用法）
 const parse5 = require('parse5');
 
-const SUPPORTED_DIRECTIVES = new Set(['wx:if', 'wx:for', 'wx:key']);
+const SUPPORTED_DIRECTIVES = new Set(['wx:if', 'wx:elif', 'wx:else', 'wx:for', 'wx:key']);
 const SIMPLE_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
 const EVENT_BINDING = /^(bind|catch)(tap|longtap)$/;
 
@@ -51,7 +51,13 @@ function validateNode(node) {
     if (attr.name.startsWith('wx:') && !SUPPORTED_DIRECTIVES.has(attr.name)) {
       throw compileError('WXML003', `不支持的指令: ${attr.name}`);
     }
-    if (attr.name === 'wx:if' || attr.name === 'wx:for' || attr.name === 'wx:key') {
+    if (attr.name === 'wx:else') {
+      if (attr.value.trim()) {
+        throw compileError('WXML003', 'wx:else 不能包含表达式');
+      }
+      return;
+    }
+    if (attr.name === 'wx:if' || attr.name === 'wx:elif' || attr.name === 'wx:for' || attr.name === 'wx:key') {
       directiveExpression(attr.value, attr.name);
       return;
     }
@@ -89,7 +95,8 @@ function compileAttrValue(rawValue, scopeVar, forScope) {
 function buildProps(node, scopeVar, forScope, keyExpr) {
   const props = [];
   (node.attrs || []).forEach(attr => {
-    if (attr.name === 'wx:if' || attr.name === 'wx:for' || attr.name === 'wx:key') return;
+    if (attr.name === 'wx:if' || attr.name === 'wx:elif' || attr.name === 'wx:else'
+      || attr.name === 'wx:for' || attr.name === 'wx:key') return;
     if (EVENT_BINDING.test(attr.name)) {
       props.push(`${JSON.stringify(attr.name)}: ${JSON.stringify(attr.value)}`);
       return;
@@ -102,7 +109,68 @@ function buildProps(node, scopeVar, forScope, keyExpr) {
   return props.length ? `{ ${props.join(', ')} }` : 'null';
 }
 
-function walk(node, scopeVar = 'data', forScope = null) {
+function directiveValue(node, name) {
+  const attr = (node.attrs || []).find(candidate => candidate.name === name);
+  return attr ? stripMustache(attr.value.trim()) : null;
+}
+
+function isWhitespaceText(node) {
+  return node.nodeName === '#text' && node.value.trim() === '';
+}
+
+function walkChildren(nodes, scopeVar, forScope) {
+  const children = [];
+  for (let index = 0; index < nodes.length; index++) {
+    const node = nodes[index];
+    if (isWhitespaceText(node)) continue;
+
+    if (node.tagName && (directiveValue(node, 'wx:elif') !== null || directiveValue(node, 'wx:else') !== null)) {
+      throw compileError('WXML003', 'wx:elif/wx:else 必须紧随 wx:if 或 wx:elif');
+    }
+
+    if (node.tagName && directiveValue(node, 'wx:if') !== null) {
+      const branches = [{ node, expression: directiveValue(node, 'wx:if') }];
+      let cursor = index + 1;
+      while (cursor < nodes.length) {
+        const candidate = nodes[cursor];
+        if (isWhitespaceText(candidate)) {
+          cursor++;
+          continue;
+        }
+        if (!candidate.tagName) break;
+        const elifExpression = directiveValue(candidate, 'wx:elif');
+        if (elifExpression !== null) {
+          branches.push({ node: candidate, expression: elifExpression });
+          cursor++;
+          continue;
+        }
+        if (directiveValue(candidate, 'wx:else') !== null) {
+          branches.push({ node: candidate, expression: null });
+          cursor++;
+        }
+        break;
+      }
+
+      let expression = 'null';
+      for (let branchIndex = branches.length - 1; branchIndex >= 0; branchIndex--) {
+        const branch = branches[branchIndex];
+        const branchExpression = walk(branch.node, scopeVar, forScope, true);
+        expression = branch.expression === null
+          ? branchExpression
+          : `(${resolveExpr(branch.expression, scopeVar, forScope)}) ? ${branchExpression} : ${expression}`;
+      }
+      children.push(expression);
+      index = cursor - 1;
+      continue;
+    }
+
+    const child = walk(node, scopeVar, forScope);
+    if (child) children.push(child);
+  }
+  return children;
+}
+
+function walk(node, scopeVar = 'data', forScope = null, suppressConditional = false) {
   if (node.nodeName === '#text') {
     // 处理 {{}} 插值
     let text = node.value.replace(/{{\s*([\w.]+)\s*}}/g, (_, expr) => {
@@ -121,11 +189,11 @@ function walk(node, scopeVar = 'data', forScope = null) {
   });
   let propsStr = buildProps(node, scopeVar, forScope, null);
   // 递归 children
-  let children = (node.childNodes || []).map(child => walk(child, scopeVar, forScope)).filter(Boolean);
+  let children = walkChildren(node.childNodes || [], scopeVar, forScope);
   let childrenStr = children.length ? children.join(', ') : '';
   // wx:if
   let expr = `h(${JSON.stringify(node.tagName)}, ${propsStr}${childrenStr ? ', ' + childrenStr : ''})`;
-  if (wxIf) expr = `(${scopeVar}.${wxIf}) ? ${expr} : null`;
+  if (wxIf && !suppressConditional) expr = `(${resolveExpr(wxIf, scopeVar, forScope)}) ? ${expr} : null`;
   // wx:for
   if (wxFor) {
     // for 作用域变量名为 item
@@ -133,7 +201,7 @@ function walk(node, scopeVar = 'data', forScope = null) {
     const forPropsStr = buildProps(node, 'item', 'item', keyExpr);
     expr = `(${scopeVar}.${wxFor} || []).map((item, idx) => ` +
       `h(${JSON.stringify(node.tagName)}, ${forPropsStr}, ` +
-      `${(node.childNodes || []).map(child => walk(child, 'item', 'item')).filter(Boolean).join(', ')}` +
+      `${walkChildren(node.childNodes || [], 'item', 'item').join(', ')}` +
       `))`;
   }
   return expr;
@@ -150,6 +218,9 @@ function compileWxml(wxmlContent, scopeClass = '') {
   }
 
   const root = roots[0];
+  if (directiveValue(root, 'wx:elif') !== null || directiveValue(root, 'wx:else') !== null) {
+    throw compileError('WXML003', 'wx:elif/wx:else 必须紧随 wx:if 或 wx:elif');
+  }
   validateNode(root);
   const body = walk(root, 'data');
   const scopedBody = scopeClass
