@@ -38,6 +38,23 @@ test('WXML compiles wx:for with item properties and keys', () => {
   assert.match(renderCode, /\(data\.items \|\| \[\]\)\.map/);
   assert.match(renderCode, /key: item\.id/);
   assert.match(renderCode, /item\.name/);
+  assert.doesNotMatch(renderCode, /item\.item/);
+});
+
+test('WXML supports custom wx:for item and index names', () => {
+  const renderCode = compileWxml(
+    '<view wx:for="{{items}}" wx:for-item="entry" wx:for-index="position" wx:key="id">{{position}}:{{entry.name}}</view>'
+  );
+
+  assert.match(renderCode, /\.map\(\(entry, position\) =>/);
+  assert.match(renderCode, /key: entry\.id/);
+  assert.match(renderCode, /position/);
+  assert.match(renderCode, /entry\.name/);
+  assert.doesNotMatch(renderCode, /entry\.entry/);
+  assert.throws(
+    () => compileWxml('<view wx:for="{{items}}" wx:for-item="not-valid">x</view>'),
+    /WXML003: wx:for-item 必须是合法标识符/
+  );
 });
 
 test('WXML rejects empty and multi-root templates with diagnostics', () => {

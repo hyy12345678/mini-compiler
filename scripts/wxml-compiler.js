@@ -8,8 +8,11 @@ const path = require('path');
 // 简单 WXML -> VNode(h) AST 转换（仅支持常见用法）
 const parse5 = require('parse5');
 
-const SUPPORTED_DIRECTIVES = new Set(['wx:if', 'wx:elif', 'wx:else', 'wx:for', 'wx:key']);
+const SUPPORTED_DIRECTIVES = new Set([
+  'wx:if', 'wx:elif', 'wx:else', 'wx:for', 'wx:for-item', 'wx:for-index', 'wx:key'
+]);
 const SIMPLE_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const EVENT_BINDING = /^(bind|catch)(tap|longtap)$/;
 
 function compileError(code, message) {
@@ -57,6 +60,12 @@ function validateNode(node) {
       }
       return;
     }
+    if (attr.name === 'wx:for-item' || attr.name === 'wx:for-index') {
+      if (!IDENTIFIER.test(attr.value.trim())) {
+        throw compileError('WXML003', `${attr.name} 必须是合法标识符: ${attr.value}`);
+      }
+      return;
+    }
     if (attr.name === 'wx:if' || attr.name === 'wx:elif' || attr.name === 'wx:for' || attr.name === 'wx:key') {
       directiveExpression(attr.value, attr.name);
       return;
@@ -75,10 +84,10 @@ function stripMustache(val) {
 }
 
 function resolveExpr(expr, scopeVar, forScope) {
-  if (expr === 'idx' || expr.startsWith('idx.')) {
-    return expr;
-  }
-  if (forScope && (expr === forScope || expr.startsWith(forScope + '.'))) {
+  if (forScope && (
+    expr === forScope.item || expr.startsWith(forScope.item + '.')
+    || expr === forScope.index || expr.startsWith(forScope.index + '.')
+  )) {
     return expr;
   }
   return `${scopeVar}.${expr}`;
@@ -96,7 +105,8 @@ function buildProps(node, scopeVar, forScope, keyExpr) {
   const props = [];
   (node.attrs || []).forEach(attr => {
     if (attr.name === 'wx:if' || attr.name === 'wx:elif' || attr.name === 'wx:else'
-      || attr.name === 'wx:for' || attr.name === 'wx:key') return;
+      || attr.name === 'wx:for' || attr.name === 'wx:for-item' || attr.name === 'wx:for-index'
+      || attr.name === 'wx:key') return;
     if (EVENT_BINDING.test(attr.name)) {
       props.push(`${JSON.stringify(attr.name)}: ${JSON.stringify(attr.value)}`);
       return;
@@ -181,10 +191,12 @@ function walk(node, scopeVar = 'data', forScope = null, suppressConditional = fa
   }
   if (!node.tagName) return null;
   // 处理属性
-  let wxIf = null, wxFor = null, wxKey = null;
+  let wxIf = null, wxFor = null, wxForItem = null, wxForIndex = null, wxKey = null;
   (node.attrs || []).forEach(attr => {
     if (attr.name === 'wx:if') wxIf = stripMustache(attr.value.trim());
     else if (attr.name === 'wx:for') wxFor = stripMustache(attr.value.trim());
+    else if (attr.name === 'wx:for-item') wxForItem = attr.value.trim();
+    else if (attr.name === 'wx:for-index') wxForIndex = attr.value.trim();
     else if (attr.name === 'wx:key') wxKey = stripMustache(attr.value.trim());
   });
   let propsStr = buildProps(node, scopeVar, forScope, null);
@@ -196,12 +208,16 @@ function walk(node, scopeVar = 'data', forScope = null, suppressConditional = fa
   if (wxIf && !suppressConditional) expr = `(${resolveExpr(wxIf, scopeVar, forScope)}) ? ${expr} : null`;
   // wx:for
   if (wxFor) {
-    // for 作用域变量名为 item
-    const keyExpr = `item.${wxKey || 'id'}`;
-    const forPropsStr = buildProps(node, 'item', 'item', keyExpr);
-    expr = `(${scopeVar}.${wxFor} || []).map((item, idx) => ` +
+    const itemName = wxForItem || 'item';
+    const indexName = wxForIndex || 'idx';
+    const loopScope = { item: itemName, index: indexName };
+    const keyExpr = wxKey
+      ? (wxKey.includes('.') ? resolveExpr(wxKey, itemName, loopScope) : `${itemName}.${wxKey}`)
+      : `${itemName}.id`;
+    const forPropsStr = buildProps(node, itemName, loopScope, keyExpr);
+    expr = `(${resolveExpr(wxFor, scopeVar, forScope)} || []).map((${itemName}, ${indexName}) => ` +
       `h(${JSON.stringify(node.tagName)}, ${forPropsStr}, ` +
-      `${walkChildren(node.childNodes || [], 'item', 'item').join(', ')}` +
+      `${walkChildren(node.childNodes || [], itemName, loopScope).join(', ')}` +
       `))`;
   }
   return expr;
