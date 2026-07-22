@@ -20,9 +20,13 @@
   "author": "",
   "license": "MIT",
   "devDependencies": {
+    "autoprefixer": "^10.5.4",
     "chokidar": "^3.0.0",
     "jsdom": "^26.1.0",
-    "parse5": "^8.0.0"
+    "parse5": "^8.0.0",
+    "postcss": "^8.5.21",
+    "postcss-selector-parser": "^7.1.4",
+    "postcss-value-parser": "^4.2.0"
   },
   "dependencies": {
     "acorn": "^8.17.0"

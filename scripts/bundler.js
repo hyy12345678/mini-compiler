@@ -145,7 +145,7 @@ function bundle() {
     let css = '';
     if (pageFiles.wxss) {
       const wxss = fs.readFileSync(pageFiles.wxss, 'utf-8');
-      css = compileWxss(wxss, `.page-${page}`);
+      css = compileWxss(wxss, `.page-${page}`, { fromFile: pageFiles.wxss, pageDir });
     }
     // 注入 render 到 Page 配置
     if (js && render) {

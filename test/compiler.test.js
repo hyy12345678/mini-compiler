@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
@@ -59,6 +60,59 @@ test('WXSS scopes selectors and converts rpx values', () => {
 
   assert.match(css, /\.page-index \.title/);
   assert.match(css, /margin: 16px/);
+});
+
+test('WXSS scopes complex selectors without modifying strings, URLs, or keyframe selectors', () => {
+  const css = compileWxss(`
+    .title, button:hover, [data-kind="card"]::before { margin: -1.5rpx; content: "32rpx"; background: url("32rpx.png"); }
+    @media (min-width: 600px) {
+      .title:is(.active, .selected) { padding: .5rpx; }
+    }
+    @keyframes fade {
+      from { transform: translateX(10rpx); }
+      to { transform: translateX(0rpx); }
+    }
+  `, '.page-index');
+
+  assert.match(css, /\.page-index \.title,\s*\.page-index button:hover,\s*\.page-index \[data-kind="card"\]::before/);
+  assert.match(css, /margin: -1px/);
+  assert.match(css, /padding: 0px/);
+  assert.match(css, /content: "32rpx"/);
+  assert.match(css, /url\("32rpx\.png"\)/);
+  assert.match(css, /@media \(min-width: 600px\)\s*\{\s*\.page-index \.title:is/);
+  assert.match(css, /@keyframes fade\s*\{\s*from \{ transform: translateX\(5px\)/);
+  assert.doesNotMatch(css, /\.page-index from/);
+});
+
+test('WXSS inlines page-local imports and rejects unsafe or cyclic imports', (t) => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mini-wxss-'));
+  const pageDir = path.join(tempDir, 'index');
+  const stylesDir = path.join(pageDir, 'styles');
+  fs.mkdirSync(stylesDir, { recursive: true });
+  t.after(() => fs.rmSync(tempDir, { recursive: true, force: true }));
+
+  const entryFile = path.join(pageDir, 'index.wxss');
+  fs.writeFileSync(path.join(stylesDir, 'shared.wxss'), '.shared { width: 20rpx; }');
+  fs.writeFileSync(entryFile, '@import "./styles/shared.wxss"; .page { height: 10rpx; }');
+
+  const css = compileWxss(fs.readFileSync(entryFile, 'utf8'), '.page-index', { fromFile: entryFile, pageDir });
+  assert.match(css, /\.page-index \.shared \{ width: 10px/);
+  assert.match(css, /\.page-index \.page \{ height: 5px/);
+  assert.doesNotMatch(css, /@import/);
+
+  fs.writeFileSync(entryFile, '@import "../outside.wxss";');
+  assert.throws(
+    () => compileWxss(fs.readFileSync(entryFile, 'utf8'), '.page-index', { fromFile: entryFile, pageDir }),
+    /WXSS002/
+  );
+
+  const cycleFile = path.join(stylesDir, 'cycle.wxss');
+  fs.writeFileSync(entryFile, '@import "./styles/cycle.wxss";');
+  fs.writeFileSync(cycleFile, '@import "../index.wxss";');
+  assert.throws(
+    () => compileWxss(fs.readFileSync(entryFile, 'utf8'), '.page-index', { fromFile: entryFile, pageDir }),
+    /WXSS003/
+  );
 });
 
 test('render injection preserves statements outside a top-level Page call', () => {
