@@ -68,8 +68,33 @@ test('WXML rejects empty and multi-root templates with diagnostics', () => {
 test('WXML rejects unsupported directives and complex expressions', () => {
   assert.throws(() => compileWxml('<view><text wx:else>orphan</text></view>'), /WXML003: wx:elif\/wx:else 必须紧随/);
   assert.throws(
-    () => compileWxml('<view>{{title + subtitle}}</view>'),
-    /WXML004: 文本节点 仅支持简单路径表达式: title \+ subtitle/
+    () => compileWxml('<view>{{format(title)}}</view>'),
+    /WXML004: 文本节点 不支持表达式类型: CallExpression/
+  );
+});
+
+test('WXML safely compiles whitelisted expressions and rejects unsafe AST nodes', () => {
+  const renderCode = compileWxml(
+    '<view wx:if="{{enabled && count > 1}}" title="{{count + 1}}">{{enabled ? title + "!" : "off"}}</view>'
+  );
+  const h = (type, props, ...children) => ({ type, props, children });
+  const render = new Function('h', `${renderCode}; return render;`)(h);
+
+  const rendered = render({ enabled: true, count: 2, title: 'ready' });
+  assert.equal(rendered.props.title, 3);
+  assert.equal(rendered.children[0], 'ready!');
+  assert.equal(render({ enabled: false, count: 2, title: 'ready' }), null);
+  assert.throws(
+    () => compileWxml('<view>{{title.constructor}}</view>'),
+    /WXML004: 文本节点 不支持计算属性或危险属性访问/
+  );
+  assert.throws(
+    () => compileWxml('<view>{{items[0]}}</view>'),
+    /WXML004: 文本节点 不支持计算属性或危险属性访问/
+  );
+  assert.throws(
+    () => compileWxml('<view>{{count = 1}}</view>'),
+    /WXML004: 文本节点 不支持表达式类型: AssignmentExpression/
   );
 });
 

@@ -120,7 +120,7 @@ MINI_ASSETS_DIR=/absolute/path/to/assets/app npm run sync
 - `dist/` 为自动生成目录，不建议手改。
 - `dist/app.json` 由源码 `app.json` 自动生成。
 - WXML 当前必须只有一个根元素；空模板和多根模板会报编译错误。
-- template/is/use 和复杂表达式暂未实现，会报明确的编译错误。
+- 插值与条件支持经 AST 白名单校验的路径、字面量、`!`/正负号、算术/比较/逻辑运算和三元表达式；函数调用、赋值、计算属性与 `__proto__` / `constructor` / `prototype` 访问会报编译错误。template/is/use 暂未实现。
 - 页面不需要手动添加 `.page-<name>` class；编译器会为页面 WXML 根树生成稳定的 scope wrapper。
 - WXSS `@import` 仅支持当前页面目录及其子目录中的相对 `.wxss` 文件；越界、绝对/远程路径和循环依赖会报编译错误。
 - 构建会生成 `dist/app.css.map` 并同步到 Android assets；内联 CSS 使用 `file:///android_asset/app/app.css.map` 注释，以便 WebView DevTools 映射回原始 `.wxss`。CSS nesting 尚未实现。

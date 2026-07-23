@@ -2,6 +2,7 @@
 // 简化实现，仅支持 wx:if、wx:for、{{}} 插值、事件绑定
 const fs = require('fs');
 const path = require('path');
+const acorn = require('acorn');
 
 
 
@@ -11,17 +12,23 @@ const parse5 = require('parse5');
 const SUPPORTED_DIRECTIVES = new Set([
   'wx:if', 'wx:elif', 'wx:else', 'wx:for', 'wx:for-item', 'wx:for-index', 'wx:key'
 ]);
-const SIMPLE_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const EVENT_BINDING = /^(bind|catch)(tap|longtap)$/;
+const BLOCKED_PROPERTIES = new Set(['__proto__', 'constructor', 'prototype']);
 
 function compileError(code, message) {
   return new Error(`${code}: ${message}`);
 }
 
-function assertSupportedExpression(expression, context) {
-  if (!SIMPLE_PATH.test(expression)) {
-    throw compileError('WXML004', `${context} 仅支持简单路径表达式: ${expression}`);
+function parseExpression(expression, context) {
+  try {
+    const ast = acorn.parseExpressionAt(expression, 0, { ecmaVersion: 'latest' });
+    if (expression.slice(ast.end).trim()) {
+      throw new Error('包含多余内容');
+    }
+    return ast;
+  } catch (error) {
+    throw compileError('WXML004', `${context} 表达式无效: ${expression}`);
   }
 }
 
@@ -31,7 +38,7 @@ function assertSupportedMustaches(value, context) {
     throw compileError('WXML004', `${context} 中的插值未闭合`);
   }
   for (const match of source.matchAll(/{{\s*([^{}]*?)\s*}}/g)) {
-    assertSupportedExpression(match[1], context);
+    parseExpression(match[1], context);
   }
 }
 
@@ -39,7 +46,7 @@ function directiveExpression(value, directive) {
   const source = String(value).trim();
   const match = source.match(/^{{\s*([^{}]+?)\s*}}$/);
   const expression = match ? match[1] : source;
-  assertSupportedExpression(expression, directive);
+  parseExpression(expression, directive);
   return expression;
 }
 
@@ -77,28 +84,51 @@ function validateNode(node) {
 }
 
 function stripMustache(val) {
-  // 去除 {{}} 并返回变量名
   if (!val) return '';
-  const m = val.match(/^{{\s*([\w.]+)\s*}}$/);
+  const m = val.match(/^{{\s*([^{}]+?)\s*}}$/);
   return m ? m[1] : val;
 }
 
-function resolveExpr(expr, scopeVar, forScope) {
-  if (forScope && (
-    expr === forScope.item || expr.startsWith(forScope.item + '.')
-    || expr === forScope.index || expr.startsWith(forScope.index + '.')
-  )) {
-    return expr;
+function isLoopIdentifier(name, forScope) {
+  return forScope && (name === forScope.item || name === forScope.index);
+}
+
+function compileExpressionNode(node, scopeVar, forScope, context) {
+  if (node.type === 'Literal') {
+    return JSON.stringify(node.value);
   }
-  return `${scopeVar}.${expr}`;
+  if (node.type === 'Identifier') {
+    return isLoopIdentifier(node.name, forScope) ? node.name : `${scopeVar}.${node.name}`;
+  }
+  if (node.type === 'MemberExpression') {
+    if (node.computed || node.property.type !== 'Identifier' || BLOCKED_PROPERTIES.has(node.property.name)) {
+      throw compileError('WXML004', `${context} 不支持计算属性或危险属性访问`);
+    }
+    return `${compileExpressionNode(node.object, scopeVar, forScope, context)}.${node.property.name}`;
+  }
+  if (node.type === 'UnaryExpression' && ['!', '+', '-'].includes(node.operator)) {
+    return `(${node.operator}${compileExpressionNode(node.argument, scopeVar, forScope, context)})`;
+  }
+  if ((node.type === 'BinaryExpression' && ['+', '-', '*', '/', '%', '<', '<=', '>', '>=', '==', '!=', '===', '!=='].includes(node.operator))
+    || (node.type === 'LogicalExpression' && ['&&', '||'].includes(node.operator))) {
+    return `(${compileExpressionNode(node.left, scopeVar, forScope, context)} ${node.operator} ${compileExpressionNode(node.right, scopeVar, forScope, context)})`;
+  }
+  if (node.type === 'ConditionalExpression') {
+    return `(${compileExpressionNode(node.test, scopeVar, forScope, context)} ? ${compileExpressionNode(node.consequent, scopeVar, forScope, context)} : ${compileExpressionNode(node.alternate, scopeVar, forScope, context)})`;
+  }
+  throw compileError('WXML004', `${context} 不支持表达式类型: ${node.type}`);
+}
+
+function resolveExpr(expr, scopeVar, forScope, context = 'WXML') {
+  return compileExpressionNode(parseExpression(expr, context), scopeVar, forScope, context);
 }
 
 function compileAttrValue(rawValue, scopeVar, forScope) {
-  const m = String(rawValue).match(/^{{\s*([\w.]+)\s*}}$/);
+  const m = String(rawValue).match(/^{{\s*([^{}]+?)\s*}}$/);
   if (!m) {
     return JSON.stringify(rawValue);
   }
-  return resolveExpr(m[1], scopeVar, forScope);
+  return resolveExpr(m[1], scopeVar, forScope, '属性插值');
 }
 
 function buildProps(node, scopeVar, forScope, keyExpr) {
@@ -183,8 +213,8 @@ function walkChildren(nodes, scopeVar, forScope) {
 function walk(node, scopeVar = 'data', forScope = null, suppressConditional = false) {
   if (node.nodeName === '#text') {
     // 处理 {{}} 插值
-    let text = node.value.replace(/{{\s*([\w.]+)\s*}}/g, (_, expr) => {
-      return `" + ${resolveExpr(expr, scopeVar, forScope)} + "`;
+    let text = node.value.replace(/{{\s*([^{}]+?)\s*}}/g, (_, expr) => {
+      return `" + ${resolveExpr(expr, scopeVar, forScope, '文本节点')} + "`;
     });
     if (text.trim() === '') return null;
     return `"${text}"`;
@@ -212,7 +242,7 @@ function walk(node, scopeVar = 'data', forScope = null, suppressConditional = fa
     const indexName = wxForIndex || 'idx';
     const loopScope = { item: itemName, index: indexName };
     const keyExpr = wxKey
-      ? (wxKey.includes('.') ? resolveExpr(wxKey, itemName, loopScope) : `${itemName}.${wxKey}`)
+      ? resolveExpr(wxKey, itemName, loopScope, 'wx:key')
       : `${itemName}.id`;
     const forPropsStr = buildProps(node, itemName, loopScope, keyExpr);
     expr = `(${resolveExpr(wxFor, scopeVar, forScope)} || []).map((${itemName}, ${indexName}) => ` +
