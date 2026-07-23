@@ -55,8 +55,15 @@ function text(value) {
   return { type: '__TEXT__', props: {}, children: [], text: String(value), key: null };
 }
 
-function dispatch(window, target, type) {
-  target.dispatchEvent(new window.Event(type, { bubbles: true, cancelable: true }));
+function dispatch(window, target, type, coordinates) {
+  const event = new window.Event(type, { bubbles: true, cancelable: true });
+  if (coordinates) {
+    Object.defineProperties(event, {
+      clientX: { value: coordinates.x },
+      clientY: { value: coordinates.y }
+    });
+  }
+  target.dispatchEvent(event);
 }
 
 test('renderer DOM renders HTML, injects CSS, and applies every patch type', (t) => {
@@ -169,4 +176,17 @@ test('renderer dispatches longtap, honors catchlongtap, and suppresses the follo
 
   assert.deepEqual(renderer.events.map((event) => event.handlerName), ['onChildLong']);
   assert.equal(renderer.events[0].type, 'longtap');
+});
+
+test('renderer cancels longtap when pointer movement indicates scrolling', async (t) => {
+  const renderer = createRendererDom();
+  t.after(() => renderer.close());
+
+  renderer.renderHTML('<button id="child" data-bindlongtap="onLongTap">hold</button>');
+  const child = renderer.document.querySelector('#child');
+  dispatch(renderer.window, child, 'pointerdown', { x: 0, y: 0 });
+  dispatch(renderer.window, child, 'pointermove', { x: 10, y: 0 });
+  await new Promise((resolve) => renderer.window.setTimeout(resolve, 550));
+
+  assert.deepEqual(renderer.events, []);
 });
