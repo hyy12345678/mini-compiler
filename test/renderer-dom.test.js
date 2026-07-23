@@ -87,6 +87,38 @@ test('renderer DOM renders HTML, injects CSS, and applies every patch type', (t)
   assert.equal(document.querySelector('#replacement').textContent, 'replacement');
 });
 
+test('renderer moves keyed nodes without changing their event bindings', (t) => {
+  const renderer = createRendererDom();
+  t.after(() => renderer.close());
+
+  renderer.renderHTML(
+    '<view id="root">' +
+      '<button id="a" data-bindtap="onA">a</button>' +
+      '<button id="b" data-bindtap="onB">b</button>' +
+    '</view>'
+  );
+  renderer.applyPatches([
+    { t: 4, p: [], index: 0, vnode: vnode('button', { id: 'c', bindtap: 'onC' }, [text('c')]) },
+    { t: 6, p: [], from: 2, to: 1 }
+  ]);
+
+  const { document } = renderer;
+  assert.deepEqual(
+    [...document.querySelector('#root').children].map((element) => element.id),
+    ['c', 'b', 'a']
+  );
+  dispatch(renderer.window, document.querySelector('#b'), 'click');
+  assert.equal(renderer.events[0].handlerName, 'onB');
+
+  renderer.applyPatches([{ t: 6, p: [], from: 0, to: 2 }]);
+  assert.deepEqual(
+    [...document.querySelector('#root').children].map((element) => element.id),
+    ['b', 'a', 'c']
+  );
+  dispatch(renderer.window, document.querySelector('#c'), 'click');
+  assert.equal(renderer.events[1].handlerName, 'onC');
+});
+
 test('renderer delegates bindtap with dataset and stops bubbling at catchtap', (t) => {
   const renderer = createRendererDom();
   t.after(() => renderer.close());
