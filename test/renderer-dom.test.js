@@ -103,6 +103,11 @@ test('renderer delegates bindtap with dataset and stops bubbling at catchtap', (
   assert.deepEqual(renderer.events[1].dataset, { parent: 'yes' });
   assert.equal(renderer.events[0].type, 'tap');
   assert.equal(renderer.events[0].target.id, 'child');
+  assert.deepEqual(renderer.events[0].target.dataset, { id: '42' });
+  assert.equal(renderer.events[1].target.id, 'child');
+  assert.deepEqual(renderer.events[1].target.dataset, { id: '42' });
+  assert.equal(renderer.events[1].currentTarget.id, 'parent');
+  assert.deepEqual(renderer.events[1].currentTarget.dataset, { parent: 'yes' });
 
   renderer.events.length = 0;
   renderer.renderHTML(
