@@ -170,7 +170,9 @@ function bundle() {
     let render = '';
     if (pageFiles.wxml) {
       const wxml = fs.readFileSync(pageFiles.wxml, 'utf-8');
-      render = compileWxml(wxml, `page-${page}`);
+      render = compileWxml(wxml, `page-${page}`, {
+        sourcePath: path.relative(path.resolve(__dirname, '..'), pageFiles.wxml)
+      });
     }
     // WXSS
     let cssResult = null;

@@ -16,11 +16,15 @@ const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const EVENT_BINDING = /^(bind|catch)(tap|longtap)$/;
 const BLOCKED_PROPERTIES = new Set(['__proto__', 'constructor', 'prototype']);
 
-function compileError(code, message) {
-  return new Error(`${code}: ${message}`);
+function compileError(code, message, location) {
+  const source = location && location.sourcePath;
+  const line = location && location.startLine;
+  const column = location && location.startCol;
+  const suffix = source && line && column ? ` [${source}:${line}:${column}]` : '';
+  return new Error(`${code}: ${message}${suffix}`);
 }
 
-function parseExpression(expression, context) {
+function parseExpression(expression, context, location) {
   try {
     const ast = acorn.parseExpressionAt(expression, 0, { ecmaVersion: 'latest' });
     if (expression.slice(ast.end).trim()) {
@@ -28,59 +32,67 @@ function parseExpression(expression, context) {
     }
     return ast;
   } catch (error) {
-    throw compileError('WXML004', `${context} 表达式无效: ${expression}`);
+    throw compileError('WXML004', `${context} 表达式无效: ${expression}`, location);
   }
 }
 
-function assertSupportedMustaches(value, context) {
+function nodeLocation(node, attrName, sourcePath) {
+  const location = attrName && node.sourceCodeLocation && node.sourceCodeLocation.attrs
+    ? node.sourceCodeLocation.attrs[attrName]
+    : node.sourceCodeLocation;
+  return location ? { ...location, sourcePath } : null;
+}
+
+function assertSupportedMustaches(value, context, location) {
   const source = String(value);
   if (source.includes('{{') && !source.includes('}}')) {
-    throw compileError('WXML004', `${context} 中的插值未闭合`);
+    throw compileError('WXML004', `${context} 中的插值未闭合`, location);
   }
   for (const match of source.matchAll(/{{\s*([^{}]*?)\s*}}/g)) {
-    parseExpression(match[1], context);
+    compileExpressionNode(parseExpression(match[1], context, location), 'data', null, context, location);
   }
 }
 
-function directiveExpression(value, directive) {
+function directiveExpression(value, directive, location) {
   const source = String(value).trim();
   const match = source.match(/^{{\s*([^{}]+?)\s*}}$/);
   const expression = match ? match[1] : source;
-  parseExpression(expression, directive);
+  compileExpressionNode(parseExpression(expression, directive, location), 'data', null, directive, location);
   return expression;
 }
 
-function validateNode(node) {
+function validateNode(node, sourcePath) {
   if (node.nodeName === '#text') {
-    assertSupportedMustaches(node.value, '文本节点');
+    assertSupportedMustaches(node.value, '文本节点', nodeLocation(node, null, sourcePath));
     return;
   }
   if (!node.tagName) return;
 
   (node.attrs || []).forEach(attr => {
+    const location = nodeLocation(node, attr.name, sourcePath);
     if (attr.name.startsWith('wx:') && !SUPPORTED_DIRECTIVES.has(attr.name)) {
-      throw compileError('WXML003', `不支持的指令: ${attr.name}`);
+      throw compileError('WXML003', `不支持的指令: ${attr.name}`, location);
     }
     if (attr.name === 'wx:else') {
       if (attr.value.trim()) {
-        throw compileError('WXML003', 'wx:else 不能包含表达式');
+        throw compileError('WXML003', 'wx:else 不能包含表达式', location);
       }
       return;
     }
     if (attr.name === 'wx:for-item' || attr.name === 'wx:for-index') {
       if (!IDENTIFIER.test(attr.value.trim())) {
-        throw compileError('WXML003', `${attr.name} 必须是合法标识符: ${attr.value}`);
+        throw compileError('WXML003', `${attr.name} 必须是合法标识符: ${attr.value}`, location);
       }
       return;
     }
     if (attr.name === 'wx:if' || attr.name === 'wx:elif' || attr.name === 'wx:for' || attr.name === 'wx:key') {
-      directiveExpression(attr.value, attr.name);
+      directiveExpression(attr.value, attr.name, location);
       return;
     }
-    assertSupportedMustaches(attr.value, `属性 ${attr.name}`);
+    assertSupportedMustaches(attr.value, `属性 ${attr.name}`, location);
   });
 
-  (node.childNodes || []).forEach(validateNode);
+  (node.childNodes || []).forEach(child => validateNode(child, sourcePath));
 }
 
 function stripMustache(val) {
@@ -93,7 +105,7 @@ function isLoopIdentifier(name, forScope) {
   return forScope && (name === forScope.item || name === forScope.index);
 }
 
-function compileExpressionNode(node, scopeVar, forScope, context) {
+function compileExpressionNode(node, scopeVar, forScope, context, location) {
   if (node.type === 'Literal') {
     return JSON.stringify(node.value);
   }
@@ -102,25 +114,25 @@ function compileExpressionNode(node, scopeVar, forScope, context) {
   }
   if (node.type === 'MemberExpression') {
     if (node.computed || node.property.type !== 'Identifier' || BLOCKED_PROPERTIES.has(node.property.name)) {
-      throw compileError('WXML004', `${context} 不支持计算属性或危险属性访问`);
+      throw compileError('WXML004', `${context} 不支持计算属性或危险属性访问`, location);
     }
-    return `${compileExpressionNode(node.object, scopeVar, forScope, context)}.${node.property.name}`;
+    return `${compileExpressionNode(node.object, scopeVar, forScope, context, location)}.${node.property.name}`;
   }
   if (node.type === 'UnaryExpression' && ['!', '+', '-'].includes(node.operator)) {
-    return `(${node.operator}${compileExpressionNode(node.argument, scopeVar, forScope, context)})`;
+    return `(${node.operator}${compileExpressionNode(node.argument, scopeVar, forScope, context, location)})`;
   }
   if ((node.type === 'BinaryExpression' && ['+', '-', '*', '/', '%', '<', '<=', '>', '>=', '==', '!=', '===', '!=='].includes(node.operator))
     || (node.type === 'LogicalExpression' && ['&&', '||'].includes(node.operator))) {
-    return `(${compileExpressionNode(node.left, scopeVar, forScope, context)} ${node.operator} ${compileExpressionNode(node.right, scopeVar, forScope, context)})`;
+    return `(${compileExpressionNode(node.left, scopeVar, forScope, context, location)} ${node.operator} ${compileExpressionNode(node.right, scopeVar, forScope, context, location)})`;
   }
   if (node.type === 'ConditionalExpression') {
-    return `(${compileExpressionNode(node.test, scopeVar, forScope, context)} ? ${compileExpressionNode(node.consequent, scopeVar, forScope, context)} : ${compileExpressionNode(node.alternate, scopeVar, forScope, context)})`;
+    return `(${compileExpressionNode(node.test, scopeVar, forScope, context, location)} ? ${compileExpressionNode(node.consequent, scopeVar, forScope, context, location)} : ${compileExpressionNode(node.alternate, scopeVar, forScope, context, location)})`;
   }
-  throw compileError('WXML004', `${context} 不支持表达式类型: ${node.type}`);
+  throw compileError('WXML004', `${context} 不支持表达式类型: ${node.type}`, location);
 }
 
-function resolveExpr(expr, scopeVar, forScope, context = 'WXML') {
-  return compileExpressionNode(parseExpression(expr, context), scopeVar, forScope, context);
+function resolveExpr(expr, scopeVar, forScope, context = 'WXML', location) {
+  return compileExpressionNode(parseExpression(expr, context, location), scopeVar, forScope, context, location);
 }
 
 function compileAttrValue(rawValue, scopeVar, forScope) {
@@ -253,21 +265,27 @@ function walk(node, scopeVar = 'data', forScope = null, suppressConditional = fa
   return expr;
 }
 
-function compileWxml(wxmlContent, scopeClass = '') {
-  const ast = parse5.parseFragment(wxmlContent);
+function compileWxml(wxmlContent, scopeClass = '', options = {}) {
+  const sourcePath = options.sourcePath;
+  const ast = parse5.parseFragment(wxmlContent, { sourceCodeLocationInfo: true });
   const roots = ast.childNodes.filter(n => n.tagName);
   if (roots.length === 0) {
-    throw compileError('WXML001', '模板必须包含一个根元素');
+    throw compileError('WXML001', '模板必须包含一个根元素', {
+      sourcePath,
+      startLine: 1,
+      startCol: 1
+    });
   }
   if (roots.length > 1) {
-    throw compileError('WXML002', '当前仅支持一个根元素');
+    throw compileError('WXML002', '当前仅支持一个根元素', nodeLocation(roots[1], null, sourcePath));
   }
 
   const root = roots[0];
   if (directiveValue(root, 'wx:elif') !== null || directiveValue(root, 'wx:else') !== null) {
-    throw compileError('WXML003', 'wx:elif/wx:else 必须紧随 wx:if 或 wx:elif');
+    const attrName = directiveValue(root, 'wx:elif') !== null ? 'wx:elif' : 'wx:else';
+    throw compileError('WXML003', 'wx:elif/wx:else 必须紧随 wx:if 或 wx:elif', nodeLocation(root, attrName, sourcePath));
   }
-  validateNode(root);
+  validateNode(root, sourcePath);
   const body = walk(root, 'data');
   const scopedBody = scopeClass
     ? `h("view", { "class": ${JSON.stringify(scopeClass)} }, ${body})`

@@ -73,6 +73,19 @@ test('WXML rejects unsupported directives and complex expressions', () => {
   );
 });
 
+test('WXML diagnostics include the supplied source path and precise attribute location', () => {
+  assert.throws(
+    () => compileWxml('<view>\n  <text wx:if="{{format(title)}}">x</text>\n</view>', '', {
+      sourcePath: 'pages/example/index.wxml'
+    }),
+    /WXML004: wx:if 不支持表达式类型: CallExpression \[pages\/example\/index\.wxml:2:9\]/
+  );
+  assert.throws(
+    () => compileWxml('<view></view>\n<view></view>', '', { sourcePath: 'pages/example/index.wxml' }),
+    /WXML002: 当前仅支持一个根元素 \[pages\/example\/index\.wxml:2:1\]/
+  );
+});
+
 test('WXML safely compiles whitelisted expressions and rejects unsafe AST nodes', () => {
   const renderCode = compileWxml(
     '<view wx:if="{{enabled && count > 1}}" title="{{count + 1}}">{{enabled ? title + "!" : "off"}}</view>'
