@@ -5,7 +5,7 @@ const path = require('node:path');
 const { SourceMapConsumer } = require('source-map-js');
 const test = require('node:test');
 
-const { bundle, injectRenderIntoPage } = require('../scripts/bundler');
+const { bundle, injectRenderIntoPage, normalizeTabBar } = require('../scripts/bundler');
 const { compileWxml } = require('../scripts/wxml-compiler');
 const { compileWxss } = require('../scripts/wxss-compiler');
 
@@ -212,6 +212,28 @@ test('render injection rejects ambiguous Page registrations', () => {
     () => injectRenderIntoPage('Page({}); Page({});'),
     /BUNDLE002: 每个页面脚本只能注册一次 Page\(\)/
   );
+});
+
+test('tabBar manifest entries are normalized and must reference unique pages', () => {
+  assert.deepEqual(normalizeTabBar({
+    color: '#666',
+    selectedColor: '#1989fa',
+    list: [
+      { pagePath: 'pages/index', text: 'Home', iconPath: 'icons/home.png' },
+      { pagePath: '/pages/second', text: 'Second' }
+    ]
+  }, ['index', 'second']), {
+    color: '#666',
+    selectedColor: '#1989fa',
+    list: [
+      { pagePath: 'pages/index', text: 'Home', iconPath: 'icons/home.png' },
+      { pagePath: 'pages/second', text: 'Second' }
+    ]
+  });
+  assert.equal(normalizeTabBar(null, ['index']), null);
+  assert.throws(() => normalizeTabBar({ list: [] }, ['index']), /BUNDLE005/);
+  assert.throws(() => normalizeTabBar({ list: [{ pagePath: 'pages/missing' }] }, ['index']), /BUNDLE007/);
+  assert.throws(() => normalizeTabBar({ list: [{ pagePath: 'pages/index' }, { pagePath: 'index' }] }, ['index']), /BUNDLE008/);
 });
 
 test('bundle emits the configured entry page and injects its render function', () => {

@@ -96,7 +96,7 @@ function injectRenderIntoPage(jsCode) {
 
 function normalizePageName(pagePath) {
   if (!pagePath) return '';
-  return String(pagePath).replace(/^pages\//, '').replace(/^\//, '').trim();
+  return String(pagePath).replace(/^\/+/, '').replace(/^pages\//, '').trim();
 }
 
 function loadAppConfig() {
@@ -109,6 +109,40 @@ function loadAppConfig() {
   } catch (e) {
     throw new Error(`app.json 解析失败: ${e.message}`);
   }
+}
+
+function normalizeTabBar(tabBar, orderedPages) {
+  if (tabBar == null) return null;
+  if (!tabBar || typeof tabBar !== 'object' || Array.isArray(tabBar)) {
+    throw new Error('BUNDLE004: tabBar 必须是对象');
+  }
+  if (!Array.isArray(tabBar.list) || tabBar.list.length === 0) {
+    throw new Error('BUNDLE005: tabBar.list 必须包含至少一个页面');
+  }
+  const seenPages = new Set();
+  const list = tabBar.list.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new Error('BUNDLE006: tabBar.list 项必须是对象');
+    }
+    const pageName = normalizePageName(item.pagePath);
+    if (!orderedPages.includes(pageName)) {
+      throw new Error(`BUNDLE007: tabBar 页面不存在: ${item.pagePath}`);
+    }
+    if (seenPages.has(pageName)) {
+      throw new Error(`BUNDLE008: tabBar 页面重复: ${item.pagePath}`);
+    }
+    seenPages.add(pageName);
+    const normalizedItem = { pagePath: `pages/${pageName}` };
+    ['text', 'iconPath', 'selectedIconPath'].forEach((field) => {
+      if (typeof item[field] === 'string') normalizedItem[field] = item[field];
+    });
+    return normalizedItem;
+  });
+  const normalizedTabBar = { list };
+  ['color', 'selectedColor', 'backgroundColor', 'borderStyle', 'position'].forEach((field) => {
+    if (typeof tabBar[field] === 'string') normalizedTabBar[field] = tabBar[field];
+  });
+  return normalizedTabBar;
 }
 
 
@@ -153,6 +187,8 @@ function bundle() {
     entryPage: entryPage ? `pages/${entryPage}` : null,
     pages: orderedPages.map((page) => `pages/${page}`)
   };
+  const tabBar = normalizeTabBar(appConfig && appConfig.tabBar, orderedPages);
+  if (tabBar) appJson.tabBar = tabBar;
 
   orderedPages.forEach(page => {
     const pageDir = path.join(pagesDir, page);
@@ -225,4 +261,4 @@ if (require.main === module) {
   bundle();
 }
 
-module.exports = { bundle, injectRenderIntoPage };
+module.exports = { bundle, injectRenderIntoPage, normalizeTabBar };
