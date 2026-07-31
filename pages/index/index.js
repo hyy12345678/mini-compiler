@@ -66,9 +66,51 @@ Page({
     this.setData({ eventLog: 'longtap' });
   },
 
+  onShowToast() {
+    mini.ui.showToast({ title: 'Mini UI API ready' }).catch(() => {
+      this.setData({ eventLog: 'toast failed' });
+    });
+  },
+
+  onShowLoading() {
+    mini.ui.showLoading({ title: 'Loading from V8' }).catch(() => {
+      this.setData({ eventLog: 'loading failed' });
+    });
+  },
+
+  onHideLoading() {
+    mini.ui.hideLoading().catch(() => {
+      this.setData({ eventLog: 'hide loading failed' });
+    });
+  },
+
+  onShowSystemInfo() {
+    mini.device.getSystemInfo().then((info) => {
+      this.setData({ eventLog: info.system + ' / API ' + info.apiLevel });
+    }).catch(() => {
+      this.setData({ eventLog: 'system info failed' });
+    });
+  },
+
+  onShowScreenInfo() {
+    mini.device.getScreenInfo().then((info) => {
+      this.setData({ eventLog: info.width + ' x ' + info.height + ' @' + info.pixelRatio });
+    }).catch(() => {
+      this.setData({ eventLog: 'screen info failed' });
+    });
+  },
+
+  onShowNetworkStatus() {
+    mini.network.getStatus().then((status) => {
+      this.setData({ eventLog: status.networkType + ' / ' + (status.isConnected ? 'online' : 'offline') });
+    }).catch(() => {
+      this.setData({ eventLog: 'network status failed' });
+    });
+  },
+
   onJumpPage() {
-    if (typeof mini !== 'undefined' && mini.callAPI) {
-      mini.callAPI('navigation', 'navigateTo', { page: 'app/pages/second.js' });
-    }
+    mini.router.navigateTo({ url: 'pages/second?from=index' }).catch(() => {
+      this.setData({ eventLog: 'navigation failed' });
+    });
   }
 });

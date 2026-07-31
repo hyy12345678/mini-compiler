@@ -20,8 +20,8 @@ Page({
   },
 
   onBack() {
-    if (typeof mini !== 'undefined' && mini.callAPI) {
-      mini.callAPI('navigation', 'navigateBack', {});
-    }
+    mini.router.navigateBack().catch(() => {
+      this.setData({ message: 'Unable to return to the previous page' });
+    });
   }
 });

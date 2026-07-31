@@ -97,6 +97,46 @@
   font-size: 28rpx;
 }
 
+.api-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin-top: 36rpx;
+}
+
+.api-button {
+  flex: 1 1 40%;
+  padding: 20rpx 8rpx;
+  border: 0;
+  border-radius: 12rpx;
+  color: #fff;
+  font-size: 24rpx;
+}
+
+.toast {
+  background: #5b8def;
+}
+
+.loading {
+  background: #6b7280;
+}
+
+.hide-loading {
+  background: #be4b5a;
+}
+
+.system-info {
+  background: #2b8a6e;
+}
+
+.screen-info {
+  background: #0c8599;
+}
+
+.network-status {
+  background: #7c4d9e;
+}
+
 .primary {
   background: #1989fa;
 }

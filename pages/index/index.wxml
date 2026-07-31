@@ -21,6 +21,14 @@
         <text>Hold here for longtap</text>
       </view>
     </view>
+    <view class="api-actions">
+      <button bindtap="onShowToast" class="api-button toast">Show toast</button>
+      <button bindtap="onShowLoading" class="api-button loading">Show loading</button>
+      <button bindtap="onHideLoading" class="api-button hide-loading">Hide loading</button>
+      <button bindtap="onShowSystemInfo" class="api-button system-info">System info</button>
+      <button bindtap="onShowScreenInfo" class="api-button screen-info">Screen info</button>
+      <button bindtap="onShowNetworkStatus" class="api-button network-status">Network status</button>
+    </view>
     <button bindtap="onJumpPage" class="cta primary">跳转到第二页</button>
   </view>
 </view>
