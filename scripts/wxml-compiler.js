@@ -15,6 +15,7 @@ const SUPPORTED_DIRECTIVES = new Set([
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 const EVENT_BINDING = /^(bind|catch)(tap|longtap)$/;
 const BLOCKED_PROPERTIES = new Set(['__proto__', 'constructor', 'prototype']);
+const COMPONENT_TAG = /^component:([a-z][a-z0-9]*(?:-[a-z0-9]+)*)$/;
 
 function compileError(code, message, location) {
   const source = location && location.sourcePath;
@@ -61,12 +62,28 @@ function directiveExpression(value, directive, location) {
   return expression;
 }
 
+function componentTokenName(node, sourcePath) {
+  if (!node.tagName || !node.tagName.startsWith('component:')) return null;
+  const match = node.tagName.match(COMPONENT_TAG);
+  if (!match) {
+    throw compileError('WXML005', `组件标签名称无效: ${node.tagName}`, nodeLocation(node, null, sourcePath));
+  }
+  return match[1].split('-').map((segment) => {
+    return segment.charAt(0).toUpperCase() + segment.slice(1);
+  }).join('');
+}
+
 function validateNode(node, sourcePath) {
   if (node.nodeName === '#text') {
     assertSupportedMustaches(node.value, '文本节点', nodeLocation(node, null, sourcePath));
     return;
   }
   if (!node.tagName) return;
+
+  const componentToken = componentTokenName(node, sourcePath);
+  if (componentToken && (node.childNodes || []).some(child => !isWhitespaceText(child))) {
+    throw compileError('WXML005', '组件标签暂不支持 children', nodeLocation(node, null, sourcePath));
+  }
 
   (node.attrs || []).forEach(attr => {
     const location = nodeLocation(node, attr.name, sourcePath);
@@ -92,7 +109,9 @@ function validateNode(node, sourcePath) {
     assertSupportedMustaches(attr.value, `属性 ${attr.name}`, location);
   });
 
-  (node.childNodes || []).forEach(child => validateNode(child, sourcePath));
+  if (!componentToken) {
+    (node.childNodes || []).forEach(child => validateNode(child, sourcePath));
+  }
 }
 
 function stripMustache(val) {
@@ -222,7 +241,7 @@ function walkChildren(nodes, scopeVar, forScope) {
   return children;
 }
 
-function walk(node, scopeVar = 'data', forScope = null, suppressConditional = false) {
+function walk(node, scopeVar = 'data', forScope = null, suppressConditional = false, sourcePath) {
   if (node.nodeName === '#text') {
     // 处理 {{}} 插值
     let text = node.value.replace(/{{\s*([^{}]+?)\s*}}/g, (_, expr) => {
@@ -241,12 +260,13 @@ function walk(node, scopeVar = 'data', forScope = null, suppressConditional = fa
     else if (attr.name === 'wx:for-index') wxForIndex = attr.value.trim();
     else if (attr.name === 'wx:key') wxKey = stripMustache(attr.value.trim());
   });
+  const type = componentTokenName(node, sourcePath) || JSON.stringify(node.tagName);
   let propsStr = buildProps(node, scopeVar, forScope, null);
   // 递归 children
   let children = walkChildren(node.childNodes || [], scopeVar, forScope);
   let childrenStr = children.length ? children.join(', ') : '';
   // wx:if
-  let expr = `h(${JSON.stringify(node.tagName)}, ${propsStr}${childrenStr ? ', ' + childrenStr : ''})`;
+  let expr = `h(${type}, ${propsStr}${childrenStr ? ', ' + childrenStr : ''})`;
   if (wxIf && !suppressConditional) expr = `(${resolveExpr(wxIf, scopeVar, forScope)}) ? ${expr} : null`;
   // wx:for
   if (wxFor) {
@@ -257,10 +277,9 @@ function walk(node, scopeVar = 'data', forScope = null, suppressConditional = fa
       ? resolveExpr(wxKey, itemName, loopScope, 'wx:key')
       : `${itemName}.id`;
     const forPropsStr = buildProps(node, itemName, loopScope, keyExpr);
+    const forChildren = walkChildren(node.childNodes || [], itemName, loopScope);
     expr = `(${resolveExpr(wxFor, scopeVar, forScope)} || []).map((${itemName}, ${indexName}) => ` +
-      `h(${JSON.stringify(node.tagName)}, ${forPropsStr}, ` +
-      `${walkChildren(node.childNodes || [], itemName, loopScope).join(', ')}` +
-      `))`;
+      `h(${type}, ${forPropsStr}${forChildren.length ? ', ' + forChildren.join(', ') : ''}))`;
   }
   return expr;
 }
@@ -286,7 +305,7 @@ function compileWxml(wxmlContent, scopeClass = '', options = {}) {
     throw compileError('WXML003', 'wx:elif/wx:else 必须紧随 wx:if 或 wx:elif', nodeLocation(root, attrName, sourcePath));
   }
   validateNode(root, sourcePath);
-  const body = walk(root, 'data');
+  const body = walk(root, 'data', null, false, sourcePath);
   const scopedBody = scopeClass
     ? `h("view", { "class": ${JSON.stringify(scopeClass)} }, ${body})`
     : body;

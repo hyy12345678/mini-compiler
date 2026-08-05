@@ -18,6 +18,28 @@
   margin-bottom: 24rpx;
 }
 
+.tap-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+  padding: 20rpx 24rpx;
+  border: 2rpx solid #bfdbfe;
+  border-radius: 12rpx;
+  background: #eff6ff;
+}
+
+.tap-summary-label {
+  color: #1e3a8a;
+  font-size: 26rpx;
+}
+
+.tap-summary-count {
+  color: #1d4ed8;
+  font-size: 36rpx;
+  font-weight: bold;
+}
+
 .list-panel {
   background: #fff;
   border-radius: 16rpx;

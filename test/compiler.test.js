@@ -4,6 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { SourceMapConsumer } = require('source-map-js');
 const test = require('node:test');
+const vm = require('node:vm');
 
 const { bundle, injectRenderIntoPage, normalizeTabBar } = require('../scripts/bundler');
 const { compileWxml } = require('../scripts/wxml-compiler');
@@ -11,6 +12,7 @@ const { compileWxss } = require('../scripts/wxss-compiler');
 
 const compilerDir = path.resolve(__dirname, '..');
 const distDir = path.join(compilerDir, 'dist');
+const frameworkRuntimePath = path.resolve(compilerDir, '../MiniFramework/framework/src/main/assets/framework.js');
 
 test('WXML compiles interpolation, conditional rendering, and tap handlers', () => {
   const renderCode = compileWxml(
@@ -39,6 +41,56 @@ test('WXML compiles wx:for with item properties and keys', () => {
   assert.match(renderCode, /key: item\.id/);
   assert.match(renderCode, /item\.name/);
   assert.doesNotMatch(renderCode, /item\.item/);
+});
+
+test('WXML compiles token-backed component tags and rejects component children', () => {
+  const renderCode = compileWxml(
+    '<view><component:status-badge wx:for="{{items}}" wx:key="id" title="{{item.name}}" count="{{item.count}}"></component:status-badge></view>'
+  );
+
+  assert.match(renderCode, /h\(StatusBadge, \{ "title": item\.name, "count": item\.count, key: item\.id \}\)/);
+  const StatusBadge = { component: 'status-badge' };
+  const h = (type, props, ...children) => ({ type, props, children });
+  const render = new Function('h', 'StatusBadge', `${renderCode}; return render;`)(h, StatusBadge);
+  const rendered = render({ items: [{ id: 7, name: 'Ready', count: 3 }] });
+  assert.equal(rendered.children[0][0].type, StatusBadge);
+  assert.deepEqual(rendered.children[0][0].props, { title: 'Ready', count: 3, key: 7 });
+
+  assert.throws(
+    () => compileWxml('<component:status-badge><text>unsupported child</text></component:status-badge>'),
+    /WXML005: 组件标签暂不支持 children/
+  );
+  assert.throws(
+    () => compileWxml('<component:invalid_name />'),
+    /WXML005: 组件标签名称无效/
+  );
+});
+
+test('compiled component WXML expands through the framework Component runtime', () => {
+  const renderCode = compileWxml(
+    '<view><component:status-badge title="{{title}}"></component:status-badge></view>'
+  );
+  const messages = [];
+  const context = {
+    console: { log() {}, warn() {}, error() {} },
+    __bridgePostMessage__(json) { messages.push(JSON.parse(json)); }
+  };
+
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(frameworkRuntimePath, 'utf8'), context, {
+    filename: frameworkRuntimePath
+  });
+  vm.runInContext(`
+    const StatusBadge = Component({
+      properties: { title: String },
+      render(data, properties) { return h('text', { class: 'badge' }, properties.title); }
+    });
+    ${renderCode}
+    Page({ data: { title: 'Ready' }, render });
+  `, context, { filename: 'compiled-component-page.js' });
+
+  assert.equal(messages[0].method, 'renderHTML');
+  assert.equal(messages[0].data.html, '<view><text class="badge">Ready</text></view>');
 });
 
 test('WXML supports custom wx:for item and index names', () => {

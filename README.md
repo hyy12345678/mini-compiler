@@ -68,6 +68,7 @@ mini-compiler/
 - `entryPage`：决定启动时写入 `app-service.js` 的入口页。
 - `pages`：控制页面顺序与生成的页面列表。
 - `tabBar`：可选。`list` 中每个 `pagePath` 必须引用一个已声明的唯一页面；编译器会规范化路由并将 TabBar 元数据写入 `dist/app.json`。runtime 会以 WebView shell 渲染 `text`、颜色和位置，并支持缓存式 `switchTab`；图标与 Native TabBar 仍待实现。
+- WXML 组件标签使用同页 JS 中声明的 `Component()` token：`<component:tap-summary title="{{title}}"></component:tap-summary>` 会引用 `TapSummary`。属性会作为 props 传递，支持 `wx:key`；组件标签暂不支持 children、slots、template/is/use 或自定义事件，并且必须显式闭合。
 
 ## 页面目录规范
 
@@ -99,7 +100,7 @@ mini-compiler/
 - `npm test`
   - 执行 WXML、WXSS 与 bundle 的编译器回归测试
   - 同时执行 `framework.js` runtime 与真实 `renderer.html` 的 jsdom DOM 回归（HTML/CSS、六类 patch、事件冒泡/catch、dataset、longtap）
-  - 当前共 59 项测试，包含 tabBar manifest 校验、WebView shell 渲染/点击，以及 `switchTab` 的首次加载、缓存恢复、detail 清理、无副作用重选和输入校验
+  - 当前共 61 项测试，包含 tabBar manifest 校验、WebView shell 渲染/点击、WXML 组件标签 token/props/key/children 诊断及其 framework runtime 集成，以及 `switchTab` 的首次加载、缓存恢复、detail 清理、无副作用重选和输入校验
 
 - `npm run sync`
   - 仅将当前 `dist/*` 同步到 MiniFramework assets

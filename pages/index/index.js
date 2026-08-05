@@ -1,4 +1,17 @@
 console.log('[mini] app-service.js loaded');
+const TapSummary = Component({
+  properties: {
+    title: String,
+    count: Number
+  },
+  render(data, properties) {
+    return h('view', { class: 'tap-summary' },
+      h('text', { class: 'tap-summary-label' }, properties.title),
+      h('text', { class: 'tap-summary-count' }, String(properties.count))
+    );
+  }
+});
+
 Page({
   data: {
     title: 'Hello Mini Framework',

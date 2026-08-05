@@ -2,6 +2,7 @@
   <view class="container">
     <text class="title">{{title}}</text>
     <text class="sub-title">Tap count: {{tapCount}}</text>
+    <component:tap-summary title="{{title}}" count="{{tapCount}}"></component:tap-summary>
     <view wx:if="{{showList}}" class="list-panel">
       <view wx:for="{{list}}" wx:key="id" class="list-item" bindtap="onItemTap" data-v-id="{{item.id}}" data-v-index="{{idx}}">
         <text class="item-text">{{item.name}}</text>
