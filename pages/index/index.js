@@ -109,7 +109,7 @@ Page({
   },
 
   onJumpPage() {
-    mini.router.navigateTo({ url: 'pages/second?from=index' }).catch(() => {
+    mini.router.navigateTo({ url: 'pages/detail?from=index' }).catch(() => {
       this.setData({ eventLog: 'navigation failed' });
     });
   }

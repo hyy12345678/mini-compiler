@@ -17,31 +17,31 @@
   color: #666;
 }
 
-.from-index-panel {
+.tab-state-panel {
   margin-top: 32rpx;
   padding: 20rpx;
-  border: 2rpx solid #dcdcdc;
+  border: 2rpx solid #99f6e4;
   border-radius: 12rpx;
-  background: #f7f7f7;
+  background: #f0fdfa;
 }
 
-.from-index-title {
+.tab-state-label {
   display: block;
   font-size: 28rpx;
-  color: #333;
+  color: #115e59;
   margin-bottom: 12rpx;
 }
 
-.from-index-content {
+.tab-state-value {
   display: block;
-  font-size: 26rpx;
-  color: #111;
-  margin-bottom: 8rpx;
+  font-size: 52rpx;
+  font-weight: bold;
+  color: #0f766e;
 }
 
-.back-btn {
+.increment-btn {
   margin-top: 48rpx;
-  background: #07c160;
+  background: #0f766e;
   color: #fff;
   border-radius: 16rpx;
   padding: 24rpx;

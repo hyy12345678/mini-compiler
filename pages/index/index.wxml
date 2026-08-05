@@ -29,6 +29,6 @@
       <button bindtap="onShowScreenInfo" class="api-button screen-info">Screen info</button>
       <button bindtap="onShowNetworkStatus" class="api-button network-status">Network status</button>
     </view>
-    <button bindtap="onJumpPage" class="cta primary">跳转到第二页</button>
+    <button bindtap="onJumpPage" class="cta primary">打开详情页</button>
   </view>
 </view>

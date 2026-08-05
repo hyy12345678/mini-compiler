@@ -1,0 +1,10 @@
+<view class="page-detail container">
+  <text class="title">Detail Page</text>
+  <text class="desc">This transient page is removed when another tab is selected.</text>
+  <view class="from-index-panel">
+    <text class="from-index-title">Latest index interaction</text>
+    <text class="from-index-content">{{fromIndexTitle}}</text>
+    <text class="from-index-content">Tap count: {{fromIndexTapCount}}</text>
+  </view>
+  <button bindtap="onBack" class="back-btn">Back to Home</button>
+</view>

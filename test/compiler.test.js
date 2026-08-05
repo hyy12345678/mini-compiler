@@ -244,7 +244,17 @@ test('bundle emits the configured entry page and injects its render function', (
 
   assert.deepEqual(manifest, {
     entryPage: 'pages/index',
-    pages: ['pages/index', 'pages/second']
+    pages: ['pages/index', 'pages/second', 'pages/detail'],
+    tabBar: {
+      color: '#667085',
+      selectedColor: '#0f766e',
+      backgroundColor: '#ffffff',
+      borderStyle: 'black',
+      list: [
+        { pagePath: 'pages/index', text: 'Home' },
+        { pagePath: 'pages/second', text: 'Second' }
+      ]
+    }
   });
   assert.match(entryScript, /function render\(data\)/);
   assert.match(entryScript, /"class": "page-index"/);

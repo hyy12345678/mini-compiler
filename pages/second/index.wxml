@@ -1,10 +1,9 @@
 <view class="page-second container">
   <text class="title">{{title}}</text>
   <text class="desc">{{desc}}</text>
-  <view class="from-index-panel">
-    <text class="from-index-title">来自 index 的最近点击:</text>
-    <text class="from-index-content">{{fromIndexTitle}}</text>
-    <text class="from-index-content">Tap count: {{fromIndexTapCount}}</text>
+  <view class="tab-state-panel">
+    <text class="tab-state-label">当前缓存状态</text>
+    <text class="tab-state-value">{{count}}</text>
   </view>
-  <button bindtap="onBack" class="back-btn">返回上一页</button>
+  <button bindtap="onIncrement" class="increment-btn">增加计数</button>
 </view>

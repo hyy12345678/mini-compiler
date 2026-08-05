@@ -67,7 +67,7 @@ mini-compiler/
 
 - `entryPage`：决定启动时写入 `app-service.js` 的入口页。
 - `pages`：控制页面顺序与生成的页面列表。
-- `tabBar`：可选。`list` 中每个 `pagePath` 必须引用一个已声明的唯一页面；编译器会规范化路由并将 TabBar 元数据写入 `dist/app.json`。视觉 TabBar 由运行时/宿主后续渲染，当前 router 已支持无界面 `switchTab`。
+- `tabBar`：可选。`list` 中每个 `pagePath` 必须引用一个已声明的唯一页面；编译器会规范化路由并将 TabBar 元数据写入 `dist/app.json`。runtime 会以 WebView shell 渲染 `text`、颜色和位置，并支持缓存式 `switchTab`；图标与 Native TabBar 仍待实现。
 
 ## 页面目录规范
 
@@ -99,7 +99,7 @@ mini-compiler/
 - `npm test`
   - 执行 WXML、WXSS 与 bundle 的编译器回归测试
   - 同时执行 `framework.js` runtime 与真实 `renderer.html` 的 jsdom DOM 回归（HTML/CSS、六类 patch、事件冒泡/catch、dataset、longtap）
-  - 当前共 58 项测试，包含 tabBar manifest 校验及 `switchTab` 的首次加载、缓存恢复、detail 清理、无副作用重选和输入校验
+  - 当前共 59 项测试，包含 tabBar manifest 校验、WebView shell 渲染/点击，以及 `switchTab` 的首次加载、缓存恢复、detail 清理、无副作用重选和输入校验
 
 - `npm run sync`
   - 仅将当前 `dist/*` 同步到 MiniFramework assets

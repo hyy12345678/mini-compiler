@@ -2,6 +2,17 @@
   "entryPage": "pages/index",
   "pages": [
     "pages/index",
-    "pages/second"
-  ]
+    "pages/second",
+    "pages/detail"
+  ],
+  "tabBar": {
+    "color": "#667085",
+    "selectedColor": "#0f766e",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      { "pagePath": "pages/index", "text": "Home" },
+      { "pagePath": "pages/second", "text": "Second" }
+    ]
+  }
 }
