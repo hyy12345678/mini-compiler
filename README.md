@@ -2,6 +2,8 @@
 
 用于 [MiniFramework](https://github.com/hyy12345678/MiniFramework) 的 WXML / WXSS / JS 编译工具链。
 
+跨项目路线图、架构决策和手工验收记录由相邻的 [mini-management](../mini-management/README.md) 仓库统一维护。
+
 ## 功能
 
 - 将 `pages/<page>/index.wxml` 编译为 `render(data)` 函数，支持单根节点、简单路径插值、同级 `wx:if` / `wx:elif` / `wx:else`、`wx:for`、`wx:for-item`、`wx:for-index`、`wx:key` 与 `bindtap` / `catchtap` / `bindlongtap` / `catchlongtap` 事件属性。
@@ -53,12 +55,19 @@ mini-compiler/
   "pages": [
     "pages/index",
     "pages/second"
-  ]
+  ],
+  "tabBar": {
+    "list": [
+      { "pagePath": "pages/index", "text": "Home" },
+      { "pagePath": "pages/second", "text": "Second" }
+    ]
+  }
 }
 ```
 
 - `entryPage`：决定启动时写入 `app-service.js` 的入口页。
 - `pages`：控制页面顺序与生成的页面列表。
+- `tabBar`：可选。`list` 中每个 `pagePath` 必须引用一个已声明的唯一页面；编译器会规范化路由并将 TabBar 元数据写入 `dist/app.json`。视觉 TabBar 由运行时/宿主后续渲染，当前 router 已支持无界面 `switchTab`。
 
 ## 页面目录规范
 
@@ -89,7 +98,8 @@ mini-compiler/
 
 - `npm test`
   - 执行 WXML、WXSS 与 bundle 的编译器回归测试
-  - 同时执行 `framework.js` runtime 与真实 `renderer.html` 的 jsdom DOM 回归（HTML/CSS、五类 patch、事件冒泡/catch、dataset、longtap）
+  - 同时执行 `framework.js` runtime 与真实 `renderer.html` 的 jsdom DOM 回归（HTML/CSS、六类 patch、事件冒泡/catch、dataset、longtap）
+  - 当前共 58 项测试，包含 tabBar manifest 校验及 `switchTab` 的首次加载、缓存恢复、detail 清理、无副作用重选和输入校验
 
 - `npm run sync`
   - 仅将当前 `dist/*` 同步到 MiniFramework assets
